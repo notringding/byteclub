@@ -17,7 +17,7 @@ TABLE_STYLE = "rounded_outline"
 NOT_AVAILABLE = Fore.LIGHTBLACK_EX + "Not available" + Style.RESET_ALL
 
 
-VERSION = "1.1"
+VERSION = "2.0"
 
 
 def banner():
@@ -25,7 +25,7 @@ def banner():
     line = "=" * 52
     print(Fore.CYAN + line)
     print(Fore.CYAN + Style.BRIGHT + f"   BYTE CLUB  |  IP Address Information App  v{VERSION}")
-    print(Fore.CYAN + "   Public IPv4 / IPv6, geolocation, ISP and ASN")
+    print(Fore.CYAN + "   Public IPv4 / IPv6, geolocation, ISP, ASN and subnets")
     print(Fore.CYAN + line)
     print(Fore.LIGHTBLACK_EX + "   Tip: run with --help to see the command-line options.")
 
@@ -48,12 +48,14 @@ def menu():
         ["1", "Show my public IPv4 and IPv6 addresses"],
         ["2", "Show full details of my public IP"],
         ["3", "Look up any IP address"],
-        ["4", "Export the last report (JSON / TXT)"],
-        ["5", "Exit"],
+        ["4", "Subnet calculator"],
+        ["5", "Bulk lookup from a TXT / CSV file"],
+        ["6", "Export the last report (JSON / TXT)"],
+        ["7", "Exit"],
     ]
     print()
     print(tabulate(options, headers=["#", "Option"], tablefmt=TABLE_STYLE))
-    return input(Fore.YELLOW + "Choose an option (1-5): " + Style.RESET_ALL).strip()
+    return input(Fore.YELLOW + "Choose an option (1-7): " + Style.RESET_ALL).strip()
 
 
 def _value(value):
@@ -120,6 +122,24 @@ def show_subnet(info_rows):
         rows.append([field, value])
     _section(f"Subnet {info_rows.get('Network', '')}")
     print(tabulate(rows, headers=["Field", "Value"], tablefmt=TABLE_STYLE))
+
+
+def progress(done, total, ip):
+    """Show bulk lookup progress on one line, e.g. [3/10] 8.8.8.8"""
+    end = "\n" if done == total else ""
+    print(f"\r{Fore.LIGHTBLACK_EX}[{done}/{total}] {ip:<40}{Style.RESET_ALL}", end=end, flush=True)
+
+
+def show_bulk(rows):
+    """Print a short summary table of a bulk lookup (the CSV has every column)."""
+    table = []
+    for row in rows:
+        result = Fore.RED + row["error"][:40] + Style.RESET_ALL if row["error"] else _value(row["isp"])
+        table.append([row["ip"], _type_color(row["type"]), _value(row["country_code"]),
+                      result, _value(row["asn"])])
+    _section(f"Bulk lookup: {len(rows)} addresses")
+    print(tabulate(table, headers=["IP address", "Type", "Country", "ISP / Error", "ASN"],
+                   tablefmt=TABLE_STYLE))
 
 
 def success(message):
