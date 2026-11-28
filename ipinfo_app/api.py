@@ -16,7 +16,13 @@ APIs used (all free, no API key needed):
 
 Every function here returns plain Python data (str / dict / None) so the
 display module never has to know which API the data came from.
+
+Lookups are cached in memory for CACHE_SECONDS, so looking up the same
+address again (or the same address many times in a bulk file) does not
+use up the free API limits.
 """
+
+import time
 
 import requests
 
@@ -30,6 +36,10 @@ IPWHO_URL = "https://ipwho.is/{ip}"
 TIMEOUT = 5  # seconds to wait for each API before giving up
 RETRIES = 1  # extra tries when a request times out or the connection drops
 HEADERS = {"User-Agent": "ByteClub-IPInfo/1.0"}  # ipapi.co blocks empty user agents
+CACHE_SECONDS = 600  # keep lookup results for 10 minutes
+
+# ip -> (time it was saved, details dictionary)
+_cache = {}
 
 
 class APIError(Exception):
@@ -119,16 +129,45 @@ def _from_ipwho(ip):
     }
 
 
-def get_ip_details(ip):
+def clear_cache():
+    """Forget every saved lookup (used by the tests and by --no-cache)."""
+    _cache.clear()
+
+
+def _from_cache(ip):
+    """Return a saved lookup for this IP, or None if there is none or it is too old."""
+    saved = _cache.get(ip)
+    if saved is None:
+        return None
+    saved_at, details = saved
+    if time.monotonic() - saved_at > CACHE_SECONDS:
+        del _cache[ip]
+        return None
+    # Return a copy so the caller can't change what is stored,
+    # and mark the source so the user knows no API was called.
+    return {**details, "source": f"{details['source']} (cached)"}
+
+
+def get_ip_details(ip, use_cache=True):
     """Return a dictionary of details for an IP address.
 
-    Tries ipapi.co first, then ipwho.is. Raises APIError only if BOTH fail,
-    with the reason from each API so the user knows what went wrong.
+    Uses a saved result if the same IP was looked up in the last
+    CACHE_SECONDS. Otherwise tries ipapi.co first, then ipwho.is.
+    Raises APIError only if BOTH fail, with the reason from each API
+    so the user knows what went wrong.
     """
+    if use_cache:
+        cached = _from_cache(ip)
+        if cached:
+            return cached
+
     errors = []
     for provider in (_from_ipapi, _from_ipwho):
         try:
-            return provider(ip)
+            details = provider(ip)
         except (requests.RequestException, ValueError, APIError) as exc:
             errors.append(f"{provider.__name__[6:]}: {exc}")
+            continue
+        _cache[ip] = (time.monotonic(), dict(details))
+        return details
     raise APIError("All IP information APIs failed -> " + " | ".join(errors))
