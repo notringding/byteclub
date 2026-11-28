@@ -95,6 +95,11 @@ class TestClassification(unittest.TestCase):
 
 
 class TestAPI(unittest.TestCase):
+    def setUp(self):
+        # Results are cached by IP, so clear the cache before each test.
+        # Otherwise 8.8.8.8 from one test is reused in the next one.
+        api.clear_cache()
+
     @mock.patch("ipinfo_app.api.requests.get")
     def test_public_ipv4(self, get):
         get.return_value = fake_response({"ip": "203.177.1.1"})
