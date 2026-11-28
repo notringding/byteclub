@@ -104,6 +104,24 @@ def _coords(details):
     return f"{lat}, {lon}" if lat is not None and lon is not None else None
 
 
+def show_subnet(info_rows):
+    """Print the subnet calculator result as a table.
+
+    The network, broadcast and host range are highlighted because those
+    are the values technicians copy into router and firewall configs.
+    """
+    highlight = ("Network", "Broadcast", "First usable host", "Last usable host")
+    rows = []
+    for field, value in info_rows.items():
+        if field == "Type":
+            value = _type_color(value)
+        elif field in highlight:
+            value = Fore.CYAN + str(value) + Style.RESET_ALL
+        rows.append([field, value])
+    _section(f"Subnet {info_rows.get('Network', '')}")
+    print(tabulate(rows, headers=["Field", "Value"], tablefmt=TABLE_STYLE))
+
+
 def success(message):
     print(Fore.GREEN + "[OK] " + message)
 
